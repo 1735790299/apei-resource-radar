@@ -4,6 +4,6 @@ on:
   workflow_dispatch:
 jobs:
   ping:
-    runs-on: ubuntu-24.04-arm
+    runs-on: ubuntu-slim
     steps:
       - run: echo ok
