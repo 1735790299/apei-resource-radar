@@ -15,6 +15,11 @@
 - `collector/build.py`：按规则筛选、清洗并生成 `dist/index.html` 与 `dist/data.json`
 - `.github/workflows/update-pages.yml`：每 30 分钟采集 + 构建 + 发布 Pages
 
+## 运行状态
+
+- 定时：每天全天每小时的 17 分、47 分自动采集并部署
+- 页面：读取同目录 `data.json`，每 3 分钟检查一次更新
+
 ## 本地重跑
 
 工作流会从在线页还原模板、采集并导出 `data/items.json`，然后用下面的命令构建：
