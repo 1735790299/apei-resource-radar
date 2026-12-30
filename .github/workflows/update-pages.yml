@@ -1,0 +1,92 @@
+name: Update Resource Radar
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout page repository
+        uses: actions/checkout@v4
+
+      - name: Checkout open-source collector
+        uses: actions/checkout@v4
+        with:
+          repository: ZiChuanLan/freebie-radar
+          ref: 56f753bb696828dc9eb054a04bde1127b8bf8586
+          path: upstream
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: upstream/pnpm-lock.yaml
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install collector dependencies
+        working-directory: upstream
+        run: pnpm install --prod --frozen-lockfile --ignore-scripts
+
+      - name: Collect latest items
+        working-directory: upstream
+        env:
+          DATABASE_PATH: ${{ runner.temp }}/radar.db
+          SITE_MODE: selfhost
+          ENABLE_SCHEDULER: 'false'
+          TZ: Asia/Shanghai
+        run: |
+          pnpm run collect gamerpower gamerpower-loot steam-free openrouter-free rss-ghxi rss-qbitai rss-ifanr rss-sspai rss-ithome rss-freebieshark rss-freesteamkeys rss-tickcoupon rss-9to5toys
+
+      - name: Export active items
+        run: python3 collector/export.py --db "${{ runner.temp }}/radar.db" --out data/items.json
+
+      - name: Fetch page shell
+        run: curl -fsSL --retry 2 --retry-delay 3 "https://ucndy0ivya69.doubao.link/app/app_17n0fzy8t9k?base=github-actions" -o "$RUNNER_TEMP/base.html"
+
+      - name: Prepare template
+        run: python3 collector/prepare_template.py "$RUNNER_TEMP/base.html" collector/template.html
+
+      - name: Build radar page
+        run: python3 collector/build.py --items data/items.json --template collector/template.html --out-dir dist
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
